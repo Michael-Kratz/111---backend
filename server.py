@@ -66,6 +66,27 @@ def register():
     return jsonify({"message": "user registered successfully"}), 201
 
 
+@app.post("/api/login")
+def login():
+    data = request.get_json()
+    username = data.get("username")
+    password = data.get("password")
+
+    conn = sqlite3.connect(DB_NAME)
+    conn.row_factory = sqlite3.Row
+    curson = conn.cursor()
+
+    curson.execute("SELECT * FROM users WHERE username=?", (username,))
+    user = curson.fetchone()
+    conn.close()
+
+    if user and user["password"] == password:
+        return jsonify({"user_id": user["id"], "username": user["username"]}), 200
+    else:
+        return jsonify({"error": "Invalid credentials"}), 401
+
+
+
 @app.get("/api/users/<int:user_id>")
 def get_user(user_id):
     conn = sqlite3.connect(DB_NAME)
@@ -162,7 +183,16 @@ def create_expense():
 
     return jsonify({"message": "expense added successfully"}), 201
     
+# user_id = request.args.get("user_id")
 
+# conn = sqlite3.connect(DB_NAME)
+# conn.row_factory = sqlite3.Row
+# cursor = conn.cursor()
+
+# if user_id:
+#     cursor.execute("SELECT * FROM expenses WHERE user_id=?", (user_id,))
+# else:
+#    cursor.execute("SELECT * FROM expenses")
 
 
 if __name__ == "__main__":
