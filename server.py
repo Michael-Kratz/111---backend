@@ -182,17 +182,120 @@ def create_expense():
     conn.close()
 
     return jsonify({"message": "expense added successfully"}), 201
+
+
+@app.get("/api/expenses/<int:expense_id>")
+def get_expense(expense_id):
+    conn = sqlite3.connect(DB_NAME)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
     
-# user_id = request.args.get("user_id")
+    cursor.execute("SELECT * FROM expenses WHERE id=?", (expense_id,))
+    row = cursor.fetchone()
+    conn.close()
 
-# conn = sqlite3.connect(DB_NAME)
-# conn.row_factory = sqlite3.Row
-# cursor = conn.cursor()
+    if not row:
+        conn.close()
+        return jsonify({"message": "Expense not found"}), 404
+    
 
-# if user_id:
-#     cursor.execute("SELECT * FROM expenses WHERE user_id=?", (user_id,))
-# else:
-#    cursor.execute("SELECT * FROM expenses")
+    print(f"row values: {row}")
+
+    if row:
+        expense = {
+            "id": row["id"],
+            "title": row["title"],
+            "description": row["description"],
+            "amount": row["amount"],
+            "date": row["date"],
+            "category": row["category"],
+            "user_id": row["user_id"]
+        }
+        return jsonify(expense)
+    else:
+        return jsonify({"error": "Expense not found"}), 404
+
+
+@app.delete("/api/expenses/<int:expense_id>")
+def delete_expense(expense_id):
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT * FROM expenses WHERE id=?", (expense_id,))
+    if not cursor.fetchone():
+        conn.close()
+        return jsonify({"message": "Expense not found"}), 404
+    
+    cursor.execute("DELETE FROM expenses WHERE id=?", (expense_id,))
+    conn.commit()
+    conn.close()
+
+    return jsonify({"message": "Expense deleted successfully"}), 200
+
+
+@app.put("/api/expenses/<int:expense_id>")
+def update_expense(expense_id):
+    data = request.get_json()
+    title = data.get("title")
+    description = data.get("description")
+    amount = data.get("amount")
+    category = data.get("category")
+
+    allowed_categories = {"Food", "Education", "Entertainment"}
+    if category not in allowed_categories:
+        return jsonify({"error": "Invalid category"}), 400
+
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT * FROM expenses WHERE id=?", (expense_id,))
+    if not cursor.fetchone():
+        conn.close()
+        return jsonify({"message": "Expense not found"}), 404
+
+    cursor.execute("""
+        UPDATE expenses
+        SET title=?, description=?, amount=?, category=?
+        WHERE id=?
+    """, (title, description, amount, category, expense_id))
+
+    conn.commit()
+    conn.close()
+
+    return jsonify({"message": "Expense updated successfully"})
+
+
+@app.get('/api/expenses')
+def get_expenses():
+    
+    user_id = request.args.get("user_id")
+
+    conn = sqlite3.connect(DB_NAME)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    if user_id:
+        cursor.execute("SELECT * FROM expenses where user_id=?", (user_id))
+    else:
+        cursor.execute("SELECT * from expenses")
+
+    rows = cursor.fetchall()
+    conn.close()
+
+    result = []
+    for row in rows:
+        result.append({
+            "id": row["id"],
+            "title": row["title"],
+            "description": row["description"],
+            "amount": row["amount"],
+            "date": row["date"],
+            "category": row["category"],
+            "user_id": row["user_id"]
+        })
+
+    return jsonify(result), 200
+
 
 
 if __name__ == "__main__":
